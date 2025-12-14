@@ -1,4 +1,3 @@
--- Save as GenBison.hs and run with: runghc GenBison.hs
 {-# LANGUAGE OverloadedStrings #-}
 module GenBison (bisonFromProductions) where
 
@@ -35,7 +34,6 @@ bisonFromProductions start prods =
     terminals :: [Symbol]
     terminals = filter (\c -> not (S.member c nonterminals)) rhsSymbols
 
-    -- create human-readable nonterminal name (here just the char as String)
     ntName :: Symbol -> String
     ntName c = [c]
 
@@ -87,18 +85,3 @@ bisonFromProductions start prods =
     footer :: String
     footer = "\n%%\n"
   in header ++ body ++ footer
-
--- Example usage (productions similar to your example)
-exampleProductions :: Productions
-exampleProductions =
-  [ ("E", "E+T")
-  , ("E", "T")
-  , ("T", "T*F")
-  , ("T", "F")
-  , ("F", "(E)")
-  , ("F", "A")
-  ]
-
-main :: IO ()
-main = putStrLn (bisonFromProductions 'E' exampleProductions)
-
