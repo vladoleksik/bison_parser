@@ -1,0 +1,296 @@
+Grammar
+
+    0 $accept: E $end
+
+    1 E: E PLUS T
+    2  | T
+
+    3 T: T TIMES F
+    4  | F
+
+    5 F: LPAREN E RPAREN
+    6  | A
+
+
+Terminals, with rules where they appear
+
+    $end (0) 0
+    error (256)
+    A (258) 6
+    PLUS (259) 1
+    TIMES (260) 3
+    LPAREN (261) 5
+    RPAREN (262) 5
+
+
+Nonterminals, with rules where they appear
+
+    $accept (8)
+        on left: 0
+    E (9)
+        on left: 1 2
+        on right: 0 1 5
+    T (10)
+        on left: 3 4
+        on right: 1 2 3
+    F (11)
+        on left: 5 6
+        on right: 3 4
+
+
+State 0
+
+    0 $accept: • E $end
+    1 E: • E PLUS T
+    2  | • T
+    3 T: • T TIMES F
+    4  | • F
+    5 F: • LPAREN E RPAREN
+    6  | • A
+
+    A       shift, and go to state 1
+    LPAREN  shift, and go to state 2
+
+    E  go to state 3
+    T  go to state 4
+    F  go to state 5
+
+
+State 1
+
+    6 F: A •  [$end, PLUS, TIMES]
+
+    $end   reduce using rule 6 (F)
+    PLUS   reduce using rule 6 (F)
+    TIMES  reduce using rule 6 (F)
+
+
+State 2
+
+    1 E: • E PLUS T
+    2  | • T
+    3 T: • T TIMES F
+    4  | • F
+    5 F: • LPAREN E RPAREN
+    5  | LPAREN • E RPAREN
+    6  | • A
+
+    A       shift, and go to state 13
+    LPAREN  shift, and go to state 14
+
+    E  go to state 6
+    T  go to state 15
+    F  go to state 16
+
+
+State 3
+
+    0 $accept: E • $end
+    1 E: E • PLUS T
+
+    $end  shift, and go to state 7
+    PLUS  shift, and go to state 8
+
+
+State 4
+
+    2 E: T •  [$end, PLUS]
+    3 T: T • TIMES F
+
+    TIMES  shift, and go to state 9
+
+    $end  reduce using rule 2 (E)
+    PLUS  reduce using rule 2 (E)
+
+
+State 5
+
+    4 T: F •  [$end, PLUS, TIMES]
+
+    $end   reduce using rule 4 (T)
+    PLUS   reduce using rule 4 (T)
+    TIMES  reduce using rule 4 (T)
+
+
+State 6
+
+    1 E: E • PLUS T
+    5 F: LPAREN E • RPAREN
+
+    PLUS    shift, and go to state 17
+    RPAREN  shift, and go to state 10
+
+
+State 7
+
+    0 $accept: E $end •
+
+    $default  accept
+
+
+State 8
+
+    1 E: E PLUS • T
+    3 T: • T TIMES F
+    4  | • F
+    5 F: • LPAREN E RPAREN
+    6  | • A
+
+    A       shift, and go to state 1
+    LPAREN  shift, and go to state 2
+
+    T  go to state 11
+    F  go to state 5
+
+
+State 9
+
+    3 T: T TIMES • F
+    5 F: • LPAREN E RPAREN
+    6  | • A
+
+    A       shift, and go to state 1
+    LPAREN  shift, and go to state 2
+
+    F  go to state 12
+
+
+State 10
+
+    5 F: LPAREN E RPAREN •  [$end, PLUS, TIMES]
+
+    $end   reduce using rule 5 (F)
+    PLUS   reduce using rule 5 (F)
+    TIMES  reduce using rule 5 (F)
+
+
+State 11
+
+    1 E: E PLUS T •  [$end, PLUS]
+    3 T: T • TIMES F
+
+    TIMES  shift, and go to state 9
+
+    $end  reduce using rule 1 (E)
+    PLUS  reduce using rule 1 (E)
+
+
+State 12
+
+    3 T: T TIMES F •  [$end, PLUS, TIMES]
+
+    $end   reduce using rule 3 (T)
+    PLUS   reduce using rule 3 (T)
+    TIMES  reduce using rule 3 (T)
+
+
+State 13
+
+    6 F: A •  [PLUS, TIMES, RPAREN]
+
+    PLUS    reduce using rule 6 (F)
+    TIMES   reduce using rule 6 (F)
+    RPAREN  reduce using rule 6 (F)
+
+
+State 14
+
+    1 E: • E PLUS T
+    2  | • T
+    3 T: • T TIMES F
+    4  | • F
+    5 F: • LPAREN E RPAREN
+    5  | LPAREN • E RPAREN
+    6  | • A
+
+    A       shift, and go to state 13
+    LPAREN  shift, and go to state 14
+
+    E  go to state 18
+    T  go to state 15
+    F  go to state 16
+
+
+State 15
+
+    2 E: T •  [PLUS, RPAREN]
+    3 T: T • TIMES F
+
+    TIMES  shift, and go to state 19
+
+    PLUS    reduce using rule 2 (E)
+    RPAREN  reduce using rule 2 (E)
+
+
+State 16
+
+    4 T: F •  [PLUS, TIMES, RPAREN]
+
+    PLUS    reduce using rule 4 (T)
+    TIMES   reduce using rule 4 (T)
+    RPAREN  reduce using rule 4 (T)
+
+
+State 17
+
+    1 E: E PLUS • T
+    3 T: • T TIMES F
+    4  | • F
+    5 F: • LPAREN E RPAREN
+    6  | • A
+
+    A       shift, and go to state 13
+    LPAREN  shift, and go to state 14
+
+    T  go to state 20
+    F  go to state 16
+
+
+State 18
+
+    1 E: E • PLUS T
+    5 F: LPAREN E • RPAREN
+
+    PLUS    shift, and go to state 17
+    RPAREN  shift, and go to state 21
+
+
+State 19
+
+    3 T: T TIMES • F
+    5 F: • LPAREN E RPAREN
+    6  | • A
+
+    A       shift, and go to state 13
+    LPAREN  shift, and go to state 14
+
+    F  go to state 22
+
+
+State 20
+
+    1 E: E PLUS T •  [PLUS, RPAREN]
+    3 T: T • TIMES F
+
+    TIMES  shift, and go to state 19
+
+    PLUS    reduce using rule 1 (E)
+    RPAREN  reduce using rule 1 (E)
+
+
+State 21
+
+    5 F: LPAREN E RPAREN •  [PLUS, TIMES, RPAREN]
+
+    PLUS    reduce using rule 5 (F)
+    TIMES   reduce using rule 5 (F)
+    RPAREN  reduce using rule 5 (F)
+
+
+State 22
+
+    3 T: T TIMES F •  [PLUS, TIMES, RPAREN]
+
+    PLUS    reduce using rule 3 (T)
+    TIMES   reduce using rule 3 (T)
+    RPAREN  reduce using rule 3 (T)
