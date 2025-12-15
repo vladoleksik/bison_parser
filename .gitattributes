@@ -1,0 +1,7 @@
+./grammar.tab.c linguist-generated
+./grammar.xml linguist-generated
+./table.rep linguist-generated
+./table_canonical.rep linguist-generated
+./table_lalr.rep linguist-generated
+./grammar.txt linguist-documentation
+./grammar.y linguist-generated
