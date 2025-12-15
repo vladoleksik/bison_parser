@@ -70,7 +70,7 @@ bisonFromProductions start prods =
 
     header :: String
     header = unlines
-      [ "%define lr.type lalr"
+      [ "%define lr.type canonical-lr"
       , ""
       , "%start " ++ ntName start
       , ""

@@ -95,7 +95,7 @@ parseTransition c =
 
 parseReduction :: Cursor -> Reduce
 parseReduction c =
-    let sym = T.concat $ c $| attribute "symbol"
+    let sym = symbolFromBison (T.concat $ c $| attribute "symbol")
         rule = T.concat $ c $| attribute "rule"
         en  = case T.concat $ c $| attribute "enabled" of
                 "true" -> True
