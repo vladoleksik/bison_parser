@@ -1,5 +1,5 @@
 # Revision history for bison-parser
 
-## 0.1.0.0 -- YYYY-mm-dd
+## 0.1.0.0 -- 2025-12-15
 
-* First version. Released on an unsuspecting world.
+* Proof-of-concept version.
