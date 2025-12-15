@@ -8,7 +8,6 @@ import qualified Data.Set as S
 
 type State = Int
 type Symbol = Char
-type Frame = (Symbol, State)
 
 -- Grammar types
 type Substring = [Symbol]
