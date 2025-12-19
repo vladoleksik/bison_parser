@@ -10,12 +10,17 @@ import System.IO
 
 import System.Process (readProcess)
 
+import Control.Monad.RWS.Strict
+import Control.Monad (when, unless)
+
 import GenBison
 import BisonXML
 
 type State = Int
 type Symbol = Char
 type Frame = (Symbol, State)
+
+type VarStackFrame = [Char]
 
 -- Abstract stack type for Frame frames
 newtype Stack = Stack { unStack :: [Frame] }
@@ -49,6 +54,43 @@ top (Stack (x:_)) = x
 -- Check whether the stack is empty
 isEmpty :: Stack -> Bool
 isEmpty (Stack s) = null s
+
+newtype VarStack = VarStack { unVarStack :: [VarStackFrame] }
+    deriving (Show)
+
+-- Create an empty variable stack
+emptyV :: VarStack
+emptyV = VarStack []
+
+-- Push a VarStackFrame onto the variable stack
+pushV :: VarStackFrame -> VarStack -> VarStack
+pushV frame (VarStack s) = VarStack (frame : s)
+
+-- Pop the top element from the variable stack
+popV :: VarStack -> Maybe (VarStack, VarStackFrame)
+popV (VarStack []) = Nothing
+popV (VarStack (x:xs)) = Just (VarStack xs, x)
+
+popNV :: Int -> VarStack -> Maybe (VarStack, [VarStackFrame])
+popNV 0 stack = Just (stack, [])
+popNV n stack = do
+    (stack', frame) <- popV stack
+    (stack'', frames) <- popNV (n - 1) stack'
+    return (stack'', frame : frames)
+
+topV :: VarStack -> VarStackFrame
+topV (VarStack [])    = []
+topV (VarStack (x:_)) = x
+
+-- Generate new variable name as string and hash of index, modulo n
+-- if base is in ['-', '+', '*', '/', '^', '%', '(', ')' etc.], leave it as is
+newVarName :: String -> Int -> Int -> String
+newVarName base index n =
+    if length base == 1 && not (elem (head base) (['a'..'z'] ++ ['A'..'Z']))
+    then base
+    else base ++ show (digest `mod` n)
+    where digest = foldl (\acc c -> acc * 31 + fromEnum c) 7 base + index * 5
+
 
 -- Model reductions from the grammar
 type Substring = [Symbol]
@@ -301,73 +343,125 @@ loadGotoTable gotoMap =
        | ((s, k), v) <- Map.toList gotoMap
         ]
 
+
 -- Automaton
-type Automaton = ([Symbol], [Symbol], ActionTable, GotoTable)
+-- Parser configuration
+data Config = Config
+  { aTbl :: ActionTable
+  , gTbl   :: GotoTable
+  , nonTerminals :: [Symbol]
+  , terminals    :: [Symbol]
+  }
 
-configureAutomaton ::  [Symbol] -> [Symbol] -> ActionTable -> GotoTable -> Automaton
-configureAutomaton nonTerminals terminals at gt = (nonTerminals, terminals, at, gt)
+-- Parser stack state
+data ParserState = ParserState { 
+    sStack :: Stack,
+    pStack :: VarStack,
+    pInput :: [Symbol]
+} deriving (Show)
 
-data ParserInstance = ParserInstance
-    { auto      :: Automaton
-    , input     :: [Symbol]
-    , stack     :: Stack
-    }
+-- Intermediate code writer
+type IntermediateCode = [String]
 
-initParser :: Automaton -> [Symbol] -> ParserInstance
-initParser auto inp = ParserInstance
-    { auto      = auto
-    , input     = inp ++ ['$','$']  -- Append end symbol
-    , stack     = push ('$', 0) empty
-    }
+-- RWST
+type Parser = RWST Config IntermediateCode ParserState IO
 
-state :: ParserInstance -> State
-state parser = snd (top (stack parser))
-
-parse :: ParserInstance -> Bool
-parse parser = do
-    let st = state parser
-    let firstChar = head (input parser)
-    let (_, ts, _, _) = auto parser
+parseStep :: Parser Bool
+parseStep = do
+    state <- get
+    let stack = sStack state
+    let input = pInput state
+    let st = snd (top stack)
+    config <- ask
+    let ts = terminals config
     let syms = ts ++ ['$']
+    let firstChar = head input
     let terminal = elem firstChar syms
     case terminal of
         True -> do
-            let actionTable = let (_, _, at, _) = auto parser in at
+            let actionTable = aTbl config
             case Map.lookup (st, firstChar) actionTable of
                 Just (State newState) -> do
-                    let newStack = push (firstChar, newState) (stack parser)
-                    let newInput = tail (input parser)
-                    let newParser = parser { stack = newStack, input = newInput }
-                    parse newParser
+                    let newStack = push (firstChar, newState) stack
+                    let newVarStack = if firstChar == '$'
+                                      then pStack state
+                                      else pushV (newVarName [firstChar] (length input) 41) (pStack state)
+                    let newInput = tail input
+                    let newPState = state { sStack = newStack, pStack = newVarStack, pInput = newInput }
+                    put newPState
+
+                    when (topV newVarStack /= [firstChar] && firstChar /= '$') $
+                        tell [topV newVarStack ++ " := " ++ [firstChar] ++ ";"]
+                    
+                    --tell ["Shift: pushed (" ++ [firstChar] ++ ", " ++ show newState ++ ")"]
+
+                    verdict <- parseStep
+                    return verdict
                 Just (Reduction (src, dst)) -> do
                     let len = length src
-                    let (poppedStack, frames) = fromJust (popN len (stack parser))
+                    let (poppedVStack, vFrames) = fromJust (popNV len (pStack state))
+                    let (poppedStack, frames) = fromJust (popN len stack)
                     case frames of
-                        _ | map fst (reverse frames) /= src -> False  -- Error in reduction
+                        _ | map fst (reverse frames) /= src -> do
+                            --tell ["Reduction error: expected " ++ show src ++
+                            --      ", found " ++ show (map fst (reverse frames))]
+                            return False  -- Error in reduction
                         _ -> do
                             let topState = snd (top poppedStack)
-                            let gotoTable = let (_, _, _, gt) = auto parser in gt
+                            let gotoTable = gTbl config
                             case Map.lookup (topState, head dst) gotoTable of
                                 Just gotoState -> do
                                     let newStack = push (head dst, gotoState) poppedStack
-                                    let newParser = parser { stack = newStack }
-                                    parse newParser
-                                Nothing -> False  -- Error in goto
-                Just Accept -> True  -- Accept
-                _ -> False  -- Error in action table
-        False -> False -- Handle non-terminal case
+
+                                    -- Do not change variable name if length of src is 1
+                                    let newVarStack = if length src == 1
+                                                      then pushV (head vFrames) poppedVStack
+                                                      else pushV (newVarName ['t'] (length input) 41) poppedVStack
+
+                                    let newState = state { sStack = newStack, pStack = newVarStack }
+                                    put newState
+
+                                    when (topV newVarStack /= unwords (reverse vFrames)) $
+                                        tell [topV newVarStack ++ " := " ++
+                                            unwords (reverse vFrames) ++ ";"]
+
+                                    --tell ["Reduce: popped " ++ show src ++
+                                    --      ", pushed (" ++ [head dst] ++ ", " ++ show gotoState ++ ")"]
+                                    
+                                    verdict <- parseStep
+                                    return verdict
+                                Nothing -> do
+                                    --tell ["Error in goto table " ++ show (topState, head dst)]
+                                    return False  -- Error in goto
+                Just Accept -> do
+                    tell ["res := " ++ topV (pStack state) ++ ";"]
+                    return True  -- Accept
+                _ -> do
+                    --tell ["Error in action table " ++ show (st, firstChar)]
+                    return False  -- Error in action table
+        False -> do
+            --tell ["Error: non-terminal symbol encountered"]
+            return False -- Handle non-terminal case
 
 
-repl :: Automaton -> IO ()
-repl automaton = do
+repl :: Config -> IO ()
+repl config = do
     putStrLn "Enter a string to parse:"
     inputStr <- getLine
-    let parserInstance = initParser automaton inputStr
-    
-    let result = parse parserInstance
+    let initialState = ParserState { sStack = empty, pStack = emptyV, pInput = inputStr ++ ['$','$'] }
+    (result, finalStack, intermediateCode) <-
+            runRWST parseStep config initialState
     putStrLn ("Parsing result: " ++ show result)
     putStrLn ""
-    repl automaton
+    if result
+    then do
+        putStrLn "Intermediate code:"
+        mapM_ putStrLn intermediateCode
+        putStrLn ""
+        repl config
+    else
+        repl config
+
 
 main :: IO ()
 main = do
@@ -432,11 +526,14 @@ main = do
 
     --print (goto gotoTable 0 'E')
 
-    let automaton = configureAutomaton nonTerminals terminals actTbl gtTbl
-    putStrLn ("Automaton configured.")
-    putStrLn ""
+    let cfg = Config
+            { aTbl = actTbl
+            , gTbl = gtTbl
+            , nonTerminals = nonTerminals
+            , terminals = terminals
+            }
 
     -- Read strings to parse from the keyboard
-    repl automaton
+    repl cfg
 
     hClose file
