@@ -17,6 +17,8 @@ type State = Int
 type Symbol = Char
 type Frame = (Symbol, State)
 
+type VarStackFrame = [Char]
+
 -- Abstract stack type for Frame frames
 newtype Stack = Stack { unStack :: [Frame] }
     deriving (Show)
@@ -49,6 +51,43 @@ top (Stack (x:_)) = x
 -- Check whether the stack is empty
 isEmpty :: Stack -> Bool
 isEmpty (Stack s) = null s
+
+newtype VarStack = VarStack { unVarStack :: [VarStackFrame] }
+    deriving (Show)
+
+-- Create an empty variable stack
+emptyV :: VarStack
+emptyV = VarStack []
+
+-- Push a VarStackFrame onto the variable stack
+pushV :: VarStackFrame -> VarStack -> VarStack
+pushV frame (VarStack s) = VarStack (frame : s)
+
+-- Pop the top element from the variable stack
+popV :: VarStack -> Maybe (VarStack, VarStackFrame)
+popV (VarStack []) = Nothing
+popV (VarStack (x:xs)) = Just (VarStack xs, x)
+
+popNV :: Int -> VarStack -> Maybe (VarStack, [VarStackFrame])
+popNV 0 stack = Just (stack, [])
+popNV n stack = do
+    (stack', frame) <- popV stack
+    (stack'', frames) <- popNV (n - 1) stack'
+    return (stack'', frame : frames)
+
+topV :: VarStack -> VarStackFrame
+topV (VarStack [])    = []
+topV (VarStack (x:_)) = x
+
+-- Generate new variable name as string and hash of index, modulo n
+-- if base is in ['-', '+', '*', '/', '^', '%', '(', ')' etc.], leave it as is
+newVarName :: String -> Int -> Int -> String
+newVarName base index n =
+    if length base == 1 && not (elem (head base) (['a'..'z'] ++ ['A'..'Z']))
+    then base
+    else base ++ show (digest `mod` n)
+    where digest = foldl (\acc c -> acc * 31 + fromEnum c) 7 base + index * 5
+
 
 -- Model reductions from the grammar
 type Substring = [Symbol]
