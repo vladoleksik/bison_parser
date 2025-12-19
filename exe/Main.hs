@@ -66,9 +66,6 @@ type ActionTable = Map (State, Symbol) Action
 
 type GotoTable = Map (State, Symbol) State
 
-type FirstSet = Map Symbol [Symbol]
-type FollowSet = Map Symbol [Symbol]
-
 -- Access entries from goto table
 goto :: GotoTable -> State -> Symbol -> Maybe State
 goto gt state symbol = Map.lookup (state, symbol) gt
@@ -96,8 +93,6 @@ readProductions h = do
 
 prodToReductions :: Productions -> Reductions
 prodToReductions prod = [ (dst, src) | (src, dst) <- prod ]
-
---data TableEntry = Shift State | Red Reduction | Accept
 
 readActionTable :: Handle -> Reductions -> IO ActionTable
 readActionTable h red = do
