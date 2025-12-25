@@ -1,3 +1,4 @@
+![image](images/haskell-parser.png)
 # Haskell interface to Bison for LR(1) parsing
 
 A small Haskell toolchain that drives GNU Bison to produce LR(1) parse tables and a runnable pushdown automaton (PDA) parser for very small grammars. It generates a Bison grammar from a compact custom format, runs Bison with XML reports, parses the report, and exposes the automaton & tables in Haskell for interactive parsing.
@@ -7,6 +8,7 @@ A small Haskell toolchain that drives GNU Bison to produce LR(1) parse tables an
 - Run `bison --xml` and parse the XML report to extract LR(1) states, transitions and reductions.
 - Build internal action/goto tables and run a stack-based LR(1) parser in a REPL.
 - Normalizes token names between Bison and single-character terminals used in the input grammar.
+- Generates intermediate code (three-address code) for parsed input strings.
 
 ## Requirements
 - GHC (8.x or later)
@@ -53,7 +55,7 @@ The tool maps terminals to Bison token names and emits a `.y` file.
     - create `grammar.y`
     - run Bison to produce `grammar.xml` and `table.rep`
     - parse the report and print states and tables
-    - start a REPL to parse input strings interactively
+    - start a REPL to parse input strings interactively and output intermediate code.
 
 ## Notes
 - The tool assumes very small, single-character tokens and nonterminals. Token name mapping for common symbols is built-in (e.g. `+` → `PLUS`).
